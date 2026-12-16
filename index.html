@@ -12,7 +12,7 @@
 <h1>任务清单</h1><p>记录今天要完成的事。</p>
 <form id="form"><input id="title" type="text" maxlength="100" placeholder="输入任务名称" aria-label="任务名称" required><button class="primary">添加</button></form>
 <p class="error" id="error" role="status"></p>
-<div class="toolbar"><span id="count"></span><button type="button" data-filter="all" class="active">全部</button><button type="button" data-filter="open">未完成</button><button type="button" data-filter="done">已完成</button><button type="button" id="export">导出 JSON</button></div>
+<div class="toolbar"><span id="count"></span><button type="button" data-filter="all" class="active">全部</button><button type="button" data-filter="open">未完成</button><button type="button" data-filter="done">已完成</button><button type="button" id="export">导出 JSON</button><button type="button" id="import">导入 JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <ul id="list"></ul><p class="empty" id="empty" hidden>暂无任务</p>
 </main><script>
 const key='labor-task-list-v1';
@@ -31,13 +31,16 @@ function render(){
   const check=document.createElement('input'); check.type='checkbox'; check.checked=task.done; check.setAttribute('aria-label','标记 '+task.title+' 为完成或未完成');
   check.addEventListener('change',()=>{task.done=check.checked;save();render();});
   const label=document.createElement('label'); label.textContent=task.title;
+  const edit=document.createElement('button'); edit.type='button'; edit.textContent='编辑'; edit.setAttribute('aria-label','编辑 '+task.title); edit.addEventListener('click',()=>{const value=prompt('修改任务名称',task.title);if(value===null)return;const title=value.trim();if(!title||title.length>100){error.textContent='任务名称需为 1 至 100 个字符。';return;}task.title=title;save();render();});
   const remove=document.createElement('button'); remove.type='button'; remove.textContent='删除'; remove.setAttribute('aria-label','删除 '+task.title); remove.addEventListener('click',()=>{tasks=tasks.filter(t=>t.id!==task.id);save();render();});
-  li.append(check,label,remove);list.append(li);
+  li.append(check,label,edit,remove);list.append(li);
  }
 }
 document.querySelector('#form').addEventListener('submit',event=>{event.preventDefault();const input=document.querySelector('#title');const title=input.value.trim();if(!title){error.textContent='请输入任务名称。';return;}tasks.push({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),title,done:false});save();input.value='';render();input.focus();});
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));render();}));
 document.querySelector('#export').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(tasks,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='tasks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+document.querySelector('#import').addEventListener('click',()=>document.querySelector('#file').click());
+document.querySelector('#file').addEventListener('change',async event=>{const input=event.target;const file=input.files[0];if(!file)return;try{if(file.size>1024*1024)throw new Error('文件不能超过 1 MB。');const data=JSON.parse(await file.text());if(!Array.isArray(data)||data.length>10000||data.some(t=>!t||typeof t.id!=='string'||!t.id||typeof t.title!=='string'||!t.title.trim()||t.title.length>100||typeof t.done!=='boolean')||new Set(data.map(t=>t.id)).size!==data.length)throw new Error('文件格式不正确。');if(!confirm('导入将替换当前全部任务，确定继续吗？'))return;tasks=data.map(({id,title,done})=>({id,title,done}));save();render();}catch(e){error.textContent=e instanceof SyntaxError?'文件不是有效的 JSON。':e.message||'导入失败。';}finally{input.value='';}});
 render();
 </script></body></html>
 
