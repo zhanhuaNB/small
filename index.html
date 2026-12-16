@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>任务清单</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#202825;font:16px system-ui,sans-serif}main{max-width:720px;margin:60px auto;padding:0 20px}h1{font-size:28px;margin:0 0 8px}p{color:#65716b}form{display:flex;gap:8px;margin:28px 0 20px}input[type=text]{flex:1;min-width:0;padding:12px;border:1px solid #b9c4bd;border-radius:5px;font:inherit}button{font:inherit;cursor:pointer;border:1px solid #bac5bf;border-radius:5px;background:white;color:#25342d;padding:9px 13px}button:hover{background:#edf3ef}.primary{background:#176b4b;color:white;border-color:#176b4b}.primary:hover{background:#10563b}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #d8e0db;padding-bottom:14px}.toolbar span{margin-right:auto;color:#65716b;font-size:14px}.active{border-color:#176b4b;color:#176b4b;background:#e6f2eb}ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:12px;border-bottom:1px solid #d8e0db;padding:15px 0}li input{width:19px;height:19px;accent-color:#176b4b}li label{flex:1;overflow-wrap:anywhere}li.done label{text-decoration:line-through;color:#839088}.empty{text-align:center;padding:40px 0;color:#718078}.error{color:#a22c2c;min-height:1.4em;margin:0;font-size:14px}@media(max-width:480px){main{margin:30px auto}.toolbar span{width:100%}}
+</style>
+</head>
+<body><main>
+<h1>任务清单</h1><p>记录今天要完成的事。</p>
+<form id="form"><input id="title" type="text" maxlength="100" placeholder="输入任务名称" aria-label="任务名称" required><button class="primary">添加</button></form>
+<p class="error" id="error" role="status"></p>
+<div class="toolbar"><span id="count"></span><button type="button" data-filter="all" class="active">全部</button><button type="button" data-filter="open">未完成</button><button type="button" data-filter="done">已完成</button><button type="button" id="export">导出 JSON</button></div>
+<ul id="list"></ul><p class="empty" id="empty" hidden>暂无任务</p>
+</main><script>
+const key='labor-task-list-v1';
+let tasks=[];
+const error=document.querySelector('#error');
+try { const saved=JSON.parse(localStorage.getItem(key)||'[]'); if(Array.isArray(saved)) tasks=saved.filter(t=>t && typeof t.id==='string' && typeof t.title==='string' && typeof t.done==='boolean'); } catch { error.textContent='读取本地数据失败，请检查浏览器存储设置。'; }
+let filter='all';
+function save(){try{localStorage.setItem(key,JSON.stringify(tasks));error.textContent='';}catch{error.textContent='保存失败，数据可能在关闭页面后丢失。';}}
+function render(){
+ const list=document.querySelector('#list'); list.replaceChildren();
+ const visible=tasks.filter(t=>filter==='all'||(filter==='done'?t.done:!t.done));
+ document.querySelector('#empty').hidden=visible.length>0;
+ document.querySelector('#count').textContent=`${tasks.filter(t=>!t.done).length} 项待完成 / 共 ${tasks.length} 项`;
+ for(const task of visible){
+  const li=document.createElement('li'); li.className=task.done?'done':'';
+  const check=document.createElement('input'); check.type='checkbox'; check.checked=task.done; check.setAttribute('aria-label','标记 '+task.title+' 为完成或未完成');
+  check.addEventListener('change',()=>{task.done=check.checked;save();render();});
+  const label=document.createElement('label'); label.textContent=task.title;
+  const remove=document.createElement('button'); remove.type='button'; remove.textContent='删除'; remove.setAttribute('aria-label','删除 '+task.title); remove.addEventListener('click',()=>{tasks=tasks.filter(t=>t.id!==task.id);save();render();});
+  li.append(check,label,remove);list.append(li);
+ }
+}
+document.querySelector('#form').addEventListener('submit',event=>{event.preventDefault();const input=document.querySelector('#title');const title=input.value.trim();if(!title){error.textContent='请输入任务名称。';return;}tasks.push({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),title,done:false});save();input.value='';render();input.focus();});
+document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b===button));render();}));
+document.querySelector('#export').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(tasks,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='tasks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+render();
+</script></body></html>
+
